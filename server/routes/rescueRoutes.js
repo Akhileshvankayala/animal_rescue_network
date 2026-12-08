@@ -330,7 +330,9 @@ function createRescueRouter(io) {
   // Stop live mobile GPS tracking for an incident
   router.post('/:id/stop-tracking', requireAuth, async (req, res) => {
     try {
+      let stoppedDeviceId = '';
       const updated = await rescueStore.updateIncident(req.params.id, (doc) => {
+        stoppedDeviceId = doc.trackingDeviceId || '';
         doc.trackingActive = false;
         doc.timeline.push({
           status: doc.status,
@@ -341,6 +343,13 @@ function createRescueRouter(io) {
         });
       });
       if (!updated) return res.status(404).json({ error: 'Incident not found' });
+
+      if (stoppedDeviceId) {
+        await store.removeAnimalTag(stoppedDeviceId);
+        io.emit('location:removed', { deviceId: stoppedDeviceId });
+      }
+      const remaining = await store.listAnimals();
+      io.emit('gps:status', { gpsActive: remaining.length > 0 });
       io.emit('incident:updated', updated);
       res.json(updated);
     } catch (err) {
@@ -445,7 +454,15 @@ function createRescueRouter(io) {
   router.post('/:id/status', requireAuth, async (req, res) => {
     try {
       const { status, outcomeNotes = '' } = req.body;
-      const allowed = ['HOSPITAL_READY', 'ADMITTED', 'TREATED', 'DECEASED'];
+      const allowed = [
+        'HOSPITAL_READY',
+        'ADMITTED',
+        'HOSPITAL_TREATED',
+        'CLOSED_ADOPTION',
+        'CLOSED_RELEASED',
+        'TREATED',
+        'DECEASED',
+      ];
       if (!allowed.includes(status)) {
         return res.status(400).json({ error: 'Invalid status update' });
       }
@@ -453,13 +470,20 @@ function createRescueRouter(io) {
       const statusMessages = {
         HOSPITAL_READY: `${req.user.name} confirmed the veterinary bed is ready for arrival.`,
         ADMITTED: `${req.user.name} admitted the animal for emergency treatment.`,
+        HOSPITAL_TREATED: `${req.user.name} finished treating the animal. Ready for the organization member to close the operation.`,
+        CLOSED_ADOPTION: `${req.user.name} ended the operation: animal successfully sent to an adoption center.`,
+        CLOSED_RELEASED: `${req.user.name} ended the operation: animal successfully released into the wild.`,
         TREATED: `${req.user.name} marked the animal as treated${outcomeNotes ? `: ${outcomeNotes}` : ' and stabilized.'}`,
         DECEASED: `${req.user.name} reported that the animal died${outcomeNotes ? `: ${outcomeNotes}` : '.'}`,
       };
 
+      const closingStatuses = ['CLOSED_ADOPTION', 'CLOSED_RELEASED', 'TREATED', 'DECEASED'];
+      let deviceToClear = '';
+
       const updated = await rescueStore.updateIncident(req.params.id, (doc) => {
         doc.status = status;
-        if (status === 'TREATED' || status === 'DECEASED') {
+        if (closingStatuses.includes(status)) {
+          deviceToClear = doc.trackingDeviceId || '';
           doc.trackingActive = false;
         }
         if (outcomeNotes) doc.outcomeNotes = outcomeNotes;
@@ -475,6 +499,13 @@ function createRescueRouter(io) {
       if (!updated) {
         return res.status(404).json({ error: 'Incident not found' });
       }
+
+      if (deviceToClear) {
+        await store.removeAnimalTag(deviceToClear);
+        io.emit('location:removed', { deviceId: deviceToClear });
+      }
+      const remaining = await store.listAnimals();
+      io.emit('gps:status', { gpsActive: remaining.length > 0 });
 
       io.emit('incident:updated', updated);
       io.emit('network:alert', {

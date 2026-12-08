@@ -196,6 +196,18 @@ async function clearLocationHistory(deviceId) {
   memoryHistory.set(id, []);
 }
 
+async function removeAnimalTag(deviceId) {
+  if (!deviceId) return;
+  const id = String(deviceId).trim().toUpperCase();
+  if (isMongoReady()) {
+    await AnimalTag.deleteOne({ deviceId: id });
+    await LocationHistory.deleteMany({ deviceId: id });
+    return;
+  }
+  memoryTags.delete(id);
+  memoryHistory.delete(id);
+}
+
 module.exports = {
   isMongoReady,
   seedDefaultIfEmpty,
@@ -205,4 +217,5 @@ module.exports = {
   recordLocation,
   getLocationHistory,
   clearLocationHistory,
+  removeAnimalTag,
 };

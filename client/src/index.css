@@ -283,6 +283,9 @@ body {
 .status-EN_ROUTE_HOSPITAL { background: #ede9fe; color: #5b21b6; }
 .status-HOSPITAL_READY { background: #d1fae5; color: #065f46; }
 .status-ADMITTED { background: #bae6fd; color: #0c4a6e; }
+.status-HOSPITAL_TREATED { background: #fef08a; color: #713f12; }
+.status-CLOSED_ADOPTION { background: #bbf7d0; color: #14532d; }
+.status-CLOSED_RELEASED { background: #bbf7d0; color: #14532d; }
 .status-TREATED { background: #bbf7d0; color: #14532d; }
 .status-DECEASED { background: #e5e7eb; color: #1f2937; }
 

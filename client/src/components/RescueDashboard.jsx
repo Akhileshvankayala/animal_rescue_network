@@ -51,8 +51,23 @@ function getStepIndex(status) {
   return 4;
 }
 
+const CLOSED_STATUSES = ['CLOSED_ADOPTION', 'CLOSED_RELEASED', 'TREATED', 'DECEASED'];
+
+function getOutcomeLabel(status) {
+  if (status === 'CLOSED_ADOPTION') return 'Sent to Adoption Center';
+  if (status === 'CLOSED_RELEASED') return 'Released into Wild';
+  if (status === 'TREATED') return 'Saved & Treated';
+  return 'Deceased';
+}
+
 export default function RescueDashboard({ token, user, socket, gpsActive = false, onLogout }) {
   const [activeTab, setActiveTab] = useState('ongoing'); // ongoing | history | gps
+
+  useEffect(() => {
+    if (!gpsActive && activeTab === 'gps') {
+      setActiveTab('ongoing');
+    }
+  }, [gpsActive, activeTab]);
   const [showTrainingRewatch, setShowTrainingRewatch] = useState(false);
   const [incidents, setIncidents] = useState([]);
   const [directory, setDirectory] = useState({ organizationMembers: [], hospitals: [] });
@@ -332,6 +347,11 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
   }
 
   async function handleStatusUpdate(incidentId, status, outcomeNotes = '') {
+    if (CLOSED_STATUSES.includes(status) && watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+      setWatchingIncidentId(null);
+    }
     await fetch(`${API_URL}/api/incidents/${incidentId}/status`, {
       method: 'POST',
       headers: authHeaders,
@@ -350,16 +370,18 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
       : incidents;
 
   const ongoingIncidents = visibleIncidents.filter(
-    (i) => !['TREATED', 'DECEASED'].includes(i.status)
+    (i) => !CLOSED_STATUSES.includes(i.status)
   );
   const completedIncidents = visibleIncidents.filter((i) =>
-    ['TREATED', 'DECEASED'].includes(i.status)
+    CLOSED_STATUSES.includes(i.status)
   );
 
   const stats = {
     total: incidents.length,
-    saved: incidents.filter((i) => i.status === 'TREATED').length,
-    ongoing: incidents.filter((i) => !['TREATED', 'DECEASED'].includes(i.status)).length,
+    saved: incidents.filter((i) =>
+      ['CLOSED_ADOPTION', 'CLOSED_RELEASED', 'TREATED'].includes(i.status)
+    ).length,
+    ongoing: incidents.filter((i) => !CLOSED_STATUSES.includes(i.status)).length,
     deceased: incidents.filter((i) => i.status === 'DECEASED').length,
   };
 
@@ -546,7 +568,7 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                     <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span className={`status-badge status-${inc.status}`}>
-                          {inc.status === 'TREATED' ? 'Saved & Treated' : 'Deceased'}
+                          {getOutcomeLabel(inc.status)}
                         </span>
                         <strong className="font-display" style={{ fontSize: '1.15rem' }}>
                           {inc.animalType} ({inc.severity})
@@ -794,9 +816,9 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                           </div>
                         )}
 
-                      {/* 3. ORGANIZATION MEMBER: Accept, Start Mobile GPS Tracking, Select Hospital, or Report Deceased */}
+                      {/* 3. ORGANIZATION MEMBER: Accept, Start Mobile GPS Tracking, Select Hospital, End Operation, or Report Deceased */}
                       {user.role === 'organization' &&
-                        !['TREATED', 'DECEASED'].includes(inc.status) && (
+                        !CLOSED_STATUSES.includes(inc.status) && (
                           <div
                             style={{
                               display: 'grid',
@@ -934,7 +956,44 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                               );
                             })()}
 
-                            {/* Step D: Report Deceased */}
+                            {/* Step D: End Operation (After Hospital Treatment / Final Disposition) */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                gap: '8px',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                paddingTop: '6px',
+                                borderTop: '1px dashed #94a3b8',
+                              }}
+                            >
+                              <MagneticButton
+                                onClick={() =>
+                                  handleStatusUpdate(
+                                    inc.id,
+                                    'CLOSED_ADOPTION',
+                                    'Successfully treated and sent to an adoption center.'
+                                  )
+                                }
+                                className="neo-btn neo-btn-primary"
+                              >
+                                <CheckCircle2 size={15} /> End Operation: Sent to Adoption Center
+                              </MagneticButton>
+                              <MagneticButton
+                                onClick={() =>
+                                  handleStatusUpdate(
+                                    inc.id,
+                                    'CLOSED_RELEASED',
+                                    'Successfully treated and released into the wild.'
+                                  )
+                                }
+                                className="neo-btn neo-btn-amber"
+                              >
+                                <CheckCircle2 size={15} /> End Operation: Released into Wild
+                              </MagneticButton>
+                            </div>
+
+                            {/* Step E: Report Deceased */}
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                               <input
                                 className="neo-input"
@@ -965,15 +1024,15 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                           </div>
                         )}
 
-                      {/* 4. VETERINARY HOSPITAL: Prepare Bay / Admit / Treat */}
+                      {/* 4. VETERINARY HOSPITAL: Prepare Bed / Admit / Mark Treated (Ready for Organizer) */}
                       {user.role === 'hospital' &&
-                        !['TREATED', 'DECEASED'].includes(inc.status) && (
+                        ![...CLOSED_STATUSES, 'HOSPITAL_TREATED'].includes(inc.status) && (
                           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                             <MagneticButton
                               onClick={() => handleStatusUpdate(inc.id, 'HOSPITAL_READY')}
                               className="neo-btn neo-btn-amber"
                             >
-                              <Stethoscope size={15} /> Mark Bay Ready
+                              <Stethoscope size={15} /> Mark Bed Ready
                             </MagneticButton>
                             <MagneticButton
                               onClick={() => handleStatusUpdate(inc.id, 'ADMITTED')}
@@ -982,10 +1041,10 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                               Admit Animal
                             </MagneticButton>
                             <MagneticButton
-                              onClick={() => handleStatusUpdate(inc.id, 'TREATED')}
+                              onClick={() => handleStatusUpdate(inc.id, 'HOSPITAL_TREATED')}
                               className="neo-btn neo-btn-dark"
                             >
-                              Mark Treated &amp; Stable
+                              Mark Treated — Ready for Organizer
                             </MagneticButton>
                           </div>
                         )}
@@ -1060,7 +1119,7 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span className={`status-badge status-${inc.status}`}>
-                            {inc.status === 'TREATED' ? 'Saved & Treated' : 'Deceased'}
+                            {getOutcomeLabel(inc.status)}
                           </span>
                           <strong>{inc.animalType} ({inc.severity})</strong>
                         </div>

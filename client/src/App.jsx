@@ -31,6 +31,7 @@ export default function App() {
       .catch(() => {});
 
     s.on('location:update', () => setGpsActive(true));
+    s.on('gps:status', (payload) => setGpsActive(Boolean(payload?.gpsActive)));
 
     return () => s.disconnect();
   }, []);
