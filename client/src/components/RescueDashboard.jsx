@@ -21,10 +21,11 @@ import {
   Skull,
   Stethoscope,
 } from 'lucide-react';
-import { MagneticButton, StaggerItem, StaggerList } from './MotionPrimitives.jsx';
+import { MagneticButton } from './MotionPrimitives.jsx';
 import GpsTrackerSection from './GpsTrackerSection.jsx';
 import VolunteerTrainingGate from './VolunteerTrainingGate.jsx';
 import CitizenReportCard from './CitizenReportCard.jsx';
+import PastRescueMapModal from './PastRescueMapModal.jsx';
 import { HYDERABAD_HOSPITALS, distanceKm } from '../data/hyderabadHospitals.js';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -70,6 +71,7 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
     }
   }, [gpsActive, activeTab]);
   const [showTrainingRewatch, setShowTrainingRewatch] = useState(false);
+  const [historyMapIncident, setHistoryMapIncident] = useState(null);
   const [incidents, setIncidents] = useState([]);
   const [directory, setDirectory] = useState({ organizationMembers: [], hospitals: [] });
   const [liveBanner, setLiveBanner] = useState(null);
@@ -607,6 +609,32 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                       </span>
                     </div>
                     <p>{inc.description}</p>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span>
+                        <MapPin size={13} style={{ verticalAlign: 'middle' }} /> Accident GPS:{' '}
+                        <strong>
+                          {Number(inc.lat).toFixed(5)}, {Number(inc.lng).toFixed(5)}
+                        </strong>
+                        {inc.locationAddress ? ` (${inc.locationAddress})` : ''}
+                      </span>
+                      {inc.targetHospital?.lat && inc.targetHospital?.lng && (
+                        <span>
+                          <Building2 size={13} style={{ verticalAlign: 'middle' }} /> Hospital GPS:{' '}
+                          <strong>
+                            {Number(inc.targetHospital.lat).toFixed(5)},{' '}
+                            {Number(inc.targetHospital.lng).toFixed(5)}
+                          </strong>
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setHistoryMapIncident(inc)}
+                        className="neo-btn neo-btn-amber"
+                        style={{ padding: '5px 11px', fontSize: '0.78rem' }}
+                      >
+                        <MapPin size={13} /> View Past Rescue Map
+                      </button>
+                    </div>
                     {inc.outcomeNotes && (
                       <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
                         Outcome Notes: {inc.outcomeNotes}
@@ -668,11 +696,16 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                 </div>
               )}
 
-              <StaggerList style={{ display: 'grid', gap: '16px' }}>
-                {ongoingIncidents.map((inc) => {
+              <div style={{ display: 'grid', gap: '16px' }}>
+                {ongoingIncidents.map((inc, idx) => {
                   const currentStepIdx = getStepIndex(inc.status);
                   return (
-                  <StaggerItem key={inc.id}>
+                  <motion.div
+                    key={inc.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: Math.min(idx * 0.05, 0.25) }}
+                  >
                     <div className="neo-card" style={{ padding: '20px', display: 'grid', gap: '14px' }}>
                       {/* 5-Stage Live Status Stepper */}
                       <div
@@ -1098,10 +1131,10 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                         </div>
                       )}
                     </div>
-                  </StaggerItem>
+                  </motion.div>
                   );
                 })}
-              </StaggerList>
+              </div>
             </div>
             </div>
 
@@ -1156,6 +1189,27 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
                         </span>
                       </div>
                       <div style={{ fontSize: '0.9rem' }}>{inc.description}</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>
+                          <MapPin size={12} style={{ verticalAlign: 'middle' }} /> GPS:{' '}
+                          {Number(inc.lat).toFixed(5)}, {Number(inc.lng).toFixed(5)}
+                          {inc.locationAddress ? ` (${inc.locationAddress})` : ''}
+                        </span>
+                        {inc.targetHospital?.hospitalName && (
+                          <span>
+                            · Hospital: {inc.targetHospital.hospitalName}
+                            {inc.targetHospital.area ? ` (${inc.targetHospital.area})` : ''}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setHistoryMapIncident(inc)}
+                          className="neo-btn neo-btn-amber"
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                        >
+                          <MapPin size={12} /> View Past Route Map
+                        </button>
+                      </div>
                       {inc.outcomeNotes && (
                         <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>
                           Outcome: {inc.outcomeNotes}
@@ -1169,6 +1223,12 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
           </div>
         )}
       </main>
+      {historyMapIncident && (
+        <PastRescueMapModal
+          incident={historyMapIncident}
+          onClose={() => setHistoryMapIncident(null)}
+        />
+      )}
     </div>
   );
 }

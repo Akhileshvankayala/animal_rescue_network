@@ -200,22 +200,19 @@ async function removeAnimalTag(deviceId) {
   if (!deviceId) return;
   const id = String(deviceId).trim().toUpperCase();
   if (isMongoReady()) {
+    // Only remove the active live tag so the Live Map goes offline while keeping LocationHistory for History tab
     await AnimalTag.deleteOne({ deviceId: id });
-    await LocationHistory.deleteMany({ deviceId: id });
     return;
   }
   memoryTags.delete(id);
-  memoryHistory.delete(id);
 }
 
 async function clearAllAnimalTags() {
   if (isMongoReady()) {
     await AnimalTag.deleteMany({});
-    await LocationHistory.deleteMany({});
     return;
   }
   memoryTags.clear();
-  memoryHistory.clear();
 }
 
 module.exports = {
