@@ -92,16 +92,23 @@ export default function GpsTrackerSection({ socket }) {
       setAnimals((prev) => prev.filter((a) => a.deviceId !== deviceId));
     };
 
+    const onClearedAll = () => {
+      setAnimals([]);
+      setHistory([]);
+    };
+
     socket.on('location:update', onLocationUpdate);
     socket.on('animal:registered', onAnimalRegistered);
     socket.on('history:cleared', onHistoryCleared);
     socket.on('location:removed', onLocationRemoved);
+    socket.on('gps:cleared-all', onClearedAll);
 
     return () => {
       socket.off('location:update', onLocationUpdate);
       socket.off('animal:registered', onAnimalRegistered);
       socket.off('history:cleared', onHistoryCleared);
       socket.off('location:removed', onLocationRemoved);
+      socket.off('gps:cleared-all', onClearedAll);
     };
   }, [socket, selectedAnimal]);
 

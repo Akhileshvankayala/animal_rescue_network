@@ -2,6 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const rescueStore = require('../rescueStore');
 const store = require('../store');
+const simulator = require('../simulator');
 const { requireAuth } = require('../middleware/auth');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'animal-rescue-network-dev-secret';
@@ -352,6 +353,35 @@ function createRescueRouter(io) {
       io.emit('gps:status', { gpsActive: remaining.length > 0 });
       io.emit('incident:updated', updated);
       res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Admin power: Turn off all live GPS tracking across the entire network
+  router.post('/admin/stop-all-gps', requireAuth, async (req, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Only Admin can turn off all live GPS tracking' });
+      }
+
+      simulator.stopSimulator();
+      await store.clearAllAnimalTags();
+      const updatedIncidents = await rescueStore.stopAllActiveTracking(req.user.name);
+
+      for (const inc of updatedIncidents) {
+        io.emit('incident:updated', inc);
+      }
+
+      io.emit('gps:cleared-all');
+      io.emit('gps:status', { gpsActive: false });
+      io.emit('network:alert', {
+        type: 'ADMIN_STOPPED_ALL_GPS',
+        message: `Admin ${req.user.name} turned off all live GPS tracking.`,
+        timestamp: new Date(),
+      });
+
+      res.json({ ok: true, gpsActive: false, stoppedCount: updatedIncidents.length });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

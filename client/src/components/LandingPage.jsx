@@ -167,63 +167,61 @@ export default function LandingPage({ onOpenAuth, onOpenTracker, gpsActive = fal
         </div>
       </nav>
 
-      {/* HERO SECTION WITH PARALLAX + CLIP REVEAL + MAGNETIC CTA */}
+      {/* HERO SECTION WITH CITIZEN REPORT ON TOP */}
       <section
         ref={heroRef}
+        id="report"
         style={{
           maxWidth: '1200px',
           margin: '0 auto',
-          padding: '64px 28px 80px',
+          padding: '44px 28px 68px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
           gap: '40px',
           alignItems: 'center',
         }}
       >
         <div>
-          <FadeLift>
-            <span className="neo-pill" style={{ background: 'var(--mint-soft)', marginBottom: '18px' }}>
-              <Radio size={14} /> Real-Time Emergency &amp; GPS Collar Network
+          <FadeLift immediate>
+            <span className="neo-pill" style={{ background: '#fee2e2', color: '#991b1b', marginBottom: '16px' }}>
+              <Siren size={14} /> Citizen Emergency Report · No Login
             </span>
           </FadeLift>
 
-          <ClipReveal delay={0.08}>
+          <ClipReveal immediate delay={0.06}>
             <h1
               className="font-display"
               style={{
-                fontSize: 'clamp(2.5rem, 5vw, 4.1rem)',
-                lineHeight: 1.03,
+                fontSize: 'clamp(2.3rem, 4.5vw, 3.7rem)',
+                lineHeight: 1.05,
                 letterSpacing: '-0.03em',
-                marginBottom: '20px',
+                marginBottom: '18px',
               }}
             >
-              Every second counts when an animal{' '}
+              Spot an injured animal?{' '}
               <span className="font-serif-accent" style={{ color: 'var(--coral)', fontWeight: 400 }}>
-                needs rescue.
+                Report it in seconds.
               </span>
             </h1>
           </ClipReveal>
 
-          <FadeLift delay={0.18}>
+          <FadeLift immediate delay={0.14}>
             <p
               style={{
-                fontSize: '1.1rem',
+                fontSize: '1.05rem',
                 color: 'var(--ink-muted)',
                 maxWidth: '520px',
-                marginBottom: '28px',
+                marginBottom: '24px',
               }}
             >
-              <strong>Animal Rescue Network</strong> connects trained volunteers, command admins,
-              rescue transport teams, veterinary hospitals, and live ESP32 NEO-6M GPS neck tags in
-              one unified real-time platform.
+              Citizens do not need an account. Enter the location (or tap GPS) and your phone
+              number—an instant emergency alert is broadcast to every Volunteer and Organization
+              Member in the <strong>Animal Rescue Network</strong>.
             </p>
           </FadeLift>
 
-          <FadeLift delay={0.26}>
+          <FadeLift immediate delay={0.2}>
             <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <a href="#report" className="neo-btn neo-btn-coral">
-                <Siren size={17} /> Report Injured Animal (No Login)
-              </a>
               <MagneticButton onClick={() => onOpenAuth('login')} className="neo-btn neo-btn-primary">
                 Launch Rescue Portal <ArrowRight size={17} />
               </MagneticButton>
@@ -240,106 +238,10 @@ export default function LandingPage({ onOpenAuth, onOpenTracker, gpsActive = fal
           </FadeLift>
         </div>
 
-        {/* Parallax Visual Stack + Image Zoom */}
-        <div style={{ position: 'relative', minHeight: '420px' }}>
-          <motion.div style={{ y: ySlow }} className="neo-card zoom-frame">
-            <div
-              className="zoom-inner"
-              style={{
-                padding: '28px',
-                background: 'linear-gradient(135deg, #fffdf9 0%, #e8f8f0 100%)',
-                minHeight: '340px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="neo-pill" style={{ background: 'var(--mint-soft)', color: '#065f46' }}>
-                  <Siren size={14} /> REAL-TIME RESCUE NETWORK
-                </span>
-                <motion.div
-                  style={{ rotate: scrubRotate }}
-                  title="Scrubbed by scroll"
-                >
-                  <Activity size={22} color="#10b981" />
-                </motion.div>
-              </div>
-
-              <div style={{ margin: '24px 0' }}>
-                <div className="font-display" style={{ fontSize: '1.5rem', fontWeight: 700 }}>
-                  Coordinated Emergency Response
-                </div>
-                <p style={{ color: 'var(--ink-muted)', fontSize: '0.92rem', marginTop: '6px' }}>
-                  Volunteers report accidents with live coordinates, Admin dispatches Organization
-                  transport, and Veterinary Hospitals prepare emergency bays in real time.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <span className="status-badge status-HOSPITAL_READY">MongoDB Connected</span>
-                <span className="neo-pill">
-                  GPS Collar: {gpsActive ? 'Online' : 'Offline'}
-                </span>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Faster Parallax Floating Card */}
-          <motion.div
-            style={{
-              y: yFast,
-              position: 'absolute',
-              bottom: '-18px',
-              right: '16px',
-              maxWidth: '270px',
-              padding: '14px 16px',
-              background: 'var(--amber)',
-            }}
-            className="neo-card"
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.85rem' }}>
-              <CheckCircle2 size={17} /> First-Aid Video Verified
-            </div>
-            <div style={{ fontSize: '0.78rem', marginTop: '4px' }}>
-              Every new volunteer completes emergency first-aid training before unlocking alerts.
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* CITIZEN REPORT SECTION (NO LOGIN REQUIRED) */}
-      <section
-        id="report"
-        style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          padding: '20px 28px 64px',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '32px',
-          alignItems: 'center',
-        }}
-      >
-        <FadeLift>
-          <div>
-            <span className="neo-pill" style={{ background: '#fee2e2', color: '#991b1b', marginBottom: '12px' }}>
-              <Siren size={14} /> Citizen Emergency Report · No Login
-            </span>
-            <h2 className="font-display" style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.6rem)', lineHeight: 1.1, marginBottom: '14px' }}>
-              Spot an injured animal? Report it in seconds.
-            </h2>
-            <p style={{ color: 'var(--ink-muted)', fontSize: '1rem', lineHeight: 1.6 }}>
-              Citizens do not need an account. Enter the location (or tap GPS) and your phone
-              number—an instant emergency alert is broadcast to every Volunteer and Organization
-              Member.
-            </p>
-          </div>
-        </FadeLift>
-
-        <FadeLift delay={0.1}>
+        {/* Right Side: Report Injured Animal Form Directly at Top */}
+        <motion.div style={{ y: ySlow }}>
           <CitizenReportCard />
-        </FadeLift>
+        </motion.div>
       </section>
 
       {/* PIN + TRANSFORM SECTION */}

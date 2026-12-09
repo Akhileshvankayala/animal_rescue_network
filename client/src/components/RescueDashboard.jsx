@@ -14,6 +14,7 @@ import {
   PawPrint,
   Phone,
   PlayCircle,
+  PowerOff,
   Radio,
   ShieldCheck,
   Siren,
@@ -126,15 +127,24 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
     const onAlert = (alert) => {
       setLiveBanner(alert);
     };
+    const onClearedAll = () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      setWatchingIncidentId(null);
+    };
 
     socket.on('incident:created', onCreated);
     socket.on('incident:updated', onUpdated);
     socket.on('network:alert', onAlert);
+    socket.on('gps:cleared-all', onClearedAll);
 
     return () => {
       socket.off('incident:created', onCreated);
       socket.off('incident:updated', onUpdated);
       socket.off('network:alert', onAlert);
+      socket.off('gps:cleared-all', onClearedAll);
     };
   }, [socket]);
 
@@ -294,6 +304,13 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
     };
   }, []);
 
+  async function handleAdminStopAllGps() {
+    await fetch(`${API_URL}/api/incidents/admin/stop-all-gps`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+  }
+
   async function handleDispatchOrg(incidentId) {
     const fallbackOrg = directory.organizationMembers[0];
     const orgId = selectedOrgByIncident[incidentId] || fallbackOrg?.id;
@@ -450,13 +467,24 @@ export default function RescueDashboard({ token, user, socket, gpsActive = false
             </button>
           )}
           {gpsActive ? (
-            <button
-              type="button"
-              className={`neo-btn ${activeTab === 'gps' ? 'neo-btn-amber' : ''}`}
-              onClick={() => setActiveTab('gps')}
-            >
-              <Radio size={15} /> Live GPS Collar Map
-            </button>
+            <>
+              <button
+                type="button"
+                className={`neo-btn ${activeTab === 'gps' ? 'neo-btn-amber' : ''}`}
+                onClick={() => setActiveTab('gps')}
+              >
+                <Radio size={15} /> Live GPS Collar Map
+              </button>
+              {user.role === 'admin' && (
+                <button
+                  type="button"
+                  className="neo-btn neo-btn-coral"
+                  onClick={handleAdminStopAllGps}
+                >
+                  <PowerOff size={15} /> Turn Off All Live GPS
+                </button>
+              )}
+            </>
           ) : (
             <span className="neo-pill" style={{ background: '#e5e7eb', color: '#374151', padding: '8px 12px' }}>
               <Radio size={14} /> GPS Collar: Offline

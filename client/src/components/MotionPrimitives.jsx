@@ -18,12 +18,14 @@ export function ScrollScrubBar() {
   return <motion.div className="scroll-scrub-bar" style={{ scaleX }} />;
 }
 
-export function FadeLift({ children, delay = 0, className = '', style = {} }) {
+export function FadeLift({ children, delay = 0, immediate = false, className = '', style = {} }) {
+  const target = { opacity: 1, y: 0 };
   return (
     <motion.div
       initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
+      animate={immediate ? target : undefined}
+      whileInView={immediate ? undefined : target}
+      viewport={immediate ? undefined : { once: true, amount: 0.2 }}
       transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
       className={className}
       style={style}
@@ -33,12 +35,14 @@ export function FadeLift({ children, delay = 0, className = '', style = {} }) {
   );
 }
 
-export function ClipReveal({ children, delay = 0, className = '', style = {} }) {
+export function ClipReveal({ children, delay = 0, immediate = false, className = '', style = {} }) {
+  const target = { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, y: 0 };
   return (
     <motion.div
       initial={{ clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.2, y: 12 }}
-      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
+      animate={immediate ? target : undefined}
+      whileInView={immediate ? undefined : target}
+      viewport={immediate ? undefined : { once: true, amount: 0.2 }}
       transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
       className={className}
       style={style}

@@ -266,6 +266,42 @@ async function updateIncident(id, updater) {
   return doc;
 }
 
+async function stopAllActiveTracking(actorName) {
+  const updatedList = [];
+  if (isMongoReady()) {
+    const activeDocs = await Incident.find({ trackingActive: true });
+    for (const doc of activeDocs) {
+      doc.trackingActive = false;
+      doc.timeline.push({
+        status: doc.status,
+        message: `Admin ${actorName} turned off all live GPS tracking.`,
+        actorName,
+        actorRole: 'admin',
+        timestamp: new Date(),
+      });
+      await doc.save();
+      const obj = doc.toObject();
+      updatedList.push({ ...obj, id: String(obj._id) });
+    }
+    return updatedList;
+  }
+
+  for (const doc of memoryIncidents.values()) {
+    if (doc.trackingActive) {
+      doc.trackingActive = false;
+      doc.timeline.push({
+        status: doc.status,
+        message: `Admin ${actorName} turned off all live GPS tracking.`,
+        actorName,
+        actorRole: 'admin',
+        timestamp: new Date(),
+      });
+      updatedList.push(doc);
+    }
+  }
+  return updatedList;
+}
+
 module.exports = {
   sanitizeUser,
   seedDemoUsersAndIncidents,
@@ -277,4 +313,5 @@ module.exports = {
   listIncidents,
   createIncident,
   updateIncident,
+  stopAllActiveTracking,
 };
