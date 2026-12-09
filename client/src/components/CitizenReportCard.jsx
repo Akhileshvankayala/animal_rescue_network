@@ -21,6 +21,7 @@ export default function CitizenReportCard({ token = '', defaultPhone = '', onRep
   const audioChunksRef = useRef([]);
   const recognitionRef = useRef(null);
   const browserTranscriptRef = useRef('');
+  const baseDescriptionRef = useRef('');
 
   async function handleToggleVoice() {
     setVoiceNote('');
@@ -33,30 +34,31 @@ export default function CitizenReportCard({ token = '', defaultPhone = '', onRep
     }
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    baseDescriptionRef.current = description.trim();
+    browserTranscriptRef.current = '';
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       if (!SpeechRec) {
         setVoiceNote('Microphone recording is not supported in this browser.');
         return;
       }
-      // Browser-only speech recognition fallback
       const rec = new SpeechRec();
       rec.lang = 'en-US';
       rec.continuous = true;
-      rec.interimResults = false;
-      browserTranscriptRef.current = '';
+      rec.interimResults = true;
       rec.onresult = (ev) => {
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) {
-            browserTranscriptRef.current += `${ev.results[i][0].transcript} `;
-          }
+        let full = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          full += `${ev.results[i][0].transcript} `;
         }
+        browserTranscriptRef.current = full.trim();
+        const prefix = baseDescriptionRef.current;
+        setDescription(prefix ? `${prefix} ${browserTranscriptRef.current}` : browserTranscriptRef.current);
       };
-      rec.onend = () => {
-        const text = browserTranscriptRef.current.trim();
-        if (text) setDescription((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
-        setVoiceState('idle');
+      rec.onerror = (ev) => {
+        if (ev.error !== 'aborted') setVoiceNote(`Voice error: ${ev.error}`);
       };
+      rec.onend = () => setVoiceState('idle');
       recognitionRef.current = rec;
       rec.start();
       setVoiceState('recording');
@@ -68,20 +70,21 @@ export default function CitizenReportCard({ token = '', defaultPhone = '', onRep
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
 
-      // Run browser SpeechRecognition in parallel as an instant zero-cost fallback if HF credits are exhausted
-      browserTranscriptRef.current = '';
+      // Run browser SpeechRecognition in parallel for instant live preview & zero-cost fallback
       if (SpeechRec) {
         try {
           const rec = new SpeechRec();
           rec.lang = 'en-US';
           rec.continuous = true;
-          rec.interimResults = false;
+          rec.interimResults = true;
           rec.onresult = (ev) => {
-            for (let i = ev.resultIndex; i < ev.results.length; i++) {
-              if (ev.results[i].isFinal) {
-                browserTranscriptRef.current += `${ev.results[i][0].transcript} `;
-              }
+            let full = '';
+            for (let i = 0; i < ev.results.length; i++) {
+              full += `${ev.results[i][0].transcript} `;
             }
+            browserTranscriptRef.current = full.trim();
+            const prefix = baseDescriptionRef.current;
+            setDescription(prefix ? `${prefix} ${browserTranscriptRef.current}` : browserTranscriptRef.current);
           };
           rec.onerror = () => {};
           recognitionRef.current = rec;
@@ -103,25 +106,29 @@ export default function CitizenReportCard({ token = '', defaultPhone = '', onRep
         }
 
         setVoiceState('transcribing');
+        // Allow trailing SpeechRecognition result to settle
+        await new Promise((r) => setTimeout(r, 250));
+
         try {
           const res = await fetch(`${API_URL}/api/transcribe`, {
             method: 'POST',
             headers: { 'Content-Type': blob.type || 'audio/webm' },
             body: blob,
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
           if (res.ok && data.text) {
-            setDescription((prev) => (prev.trim() ? `${prev.trim()} ${data.text}` : data.text));
+            const prefix = baseDescriptionRef.current;
+            setDescription(prefix ? `${prefix} ${data.text}` : data.text);
           } else if (browserTranscriptRef.current.trim()) {
-            const fallbackText = browserTranscriptRef.current.trim();
-            setDescription((prev) => (prev.trim() ? `${prev.trim()} ${fallbackText}` : fallbackText));
+            const prefix = baseDescriptionRef.current;
+            setDescription(prefix ? `${prefix} ${browserTranscriptRef.current.trim()}` : browserTranscriptRef.current.trim());
           } else {
-            setVoiceNote(data.error || 'Could not transcribe audio.');
+            setVoiceNote(data.error || 'No speech detected. Please speak clearly and try again.');
           }
         } catch (_err) {
           if (browserTranscriptRef.current.trim()) {
-            const fallbackText = browserTranscriptRef.current.trim();
-            setDescription((prev) => (prev.trim() ? `${prev.trim()} ${fallbackText}` : fallbackText));
+            const prefix = baseDescriptionRef.current;
+            setDescription(prefix ? `${prefix} ${browserTranscriptRef.current.trim()}` : browserTranscriptRef.current.trim());
           } else {
             setVoiceNote('Failed to reach transcription server.');
           }
