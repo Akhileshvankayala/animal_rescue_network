@@ -10,6 +10,7 @@ const rescueStore = require('./rescueStore');
 const createLocationRouter = require('./routes/locationRoutes');
 const authRoutes = require('./routes/authRoutes');
 const createRescueRouter = require('./routes/rescueRoutes');
+const speechRoutes = require('./routes/speechRoutes');
 const { startSerialBridge } = require('./serialBridge');
 
 const PORT = Number(process.env.PORT) || 5000;
@@ -37,6 +38,7 @@ io.on('connection', (socket) => {
   });
 });
 
+app.use('/api', speechRoutes);
 app.use('/api', createLocationRouter(io));
 app.use('/api/auth', authRoutes);
 app.use('/api/incidents', createRescueRouter(io));

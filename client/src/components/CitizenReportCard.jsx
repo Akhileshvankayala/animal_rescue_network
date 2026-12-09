@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, LocateFixed } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Loader2, LocateFixed, Mic, Square } from 'lucide-react';
 import { MagneticButton } from './MotionPrimitives.jsx';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -15,6 +15,129 @@ export default function CitizenReportCard({ token = '', defaultPhone = '', onRep
   const [locationAddress, setLocationAddress] = useState('');
   const [phase, setPhase] = useState('idle'); // idle | sending | sent
   const [error, setError] = useState('');
+  const [voiceState, setVoiceState] = useState('idle'); // idle | recording | transcribing
+  const [voiceNote, setVoiceNote] = useState('');
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const recognitionRef = useRef(null);
+  const browserTranscriptRef = useRef('');
+
+  async function handleToggleVoice() {
+    setVoiceNote('');
+    if (voiceState === 'recording') {
+      try {
+        recognitionRef.current?.stop();
+      } catch (_e) {}
+      mediaRecorderRef.current?.stop();
+      return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      if (!SpeechRec) {
+        setVoiceNote('Microphone recording is not supported in this browser.');
+        return;
+      }
+      // Browser-only speech recognition fallback
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      rec.continuous = true;
+      rec.interimResults = false;
+      browserTranscriptRef.current = '';
+      rec.onresult = (ev) => {
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) {
+            browserTranscriptRef.current += `${ev.results[i][0].transcript} `;
+          }
+        }
+      };
+      rec.onend = () => {
+        const text = browserTranscriptRef.current.trim();
+        if (text) setDescription((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+        setVoiceState('idle');
+      };
+      recognitionRef.current = rec;
+      rec.start();
+      setVoiceState('recording');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      // Run browser SpeechRecognition in parallel as an instant zero-cost fallback if HF credits are exhausted
+      browserTranscriptRef.current = '';
+      if (SpeechRec) {
+        try {
+          const rec = new SpeechRec();
+          rec.lang = 'en-US';
+          rec.continuous = true;
+          rec.interimResults = false;
+          rec.onresult = (ev) => {
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              if (ev.results[i].isFinal) {
+                browserTranscriptRef.current += `${ev.results[i][0].transcript} `;
+              }
+            }
+          };
+          rec.onerror = () => {};
+          recognitionRef.current = rec;
+          rec.start();
+        } catch (_e) {}
+      }
+
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size === 0) {
+          setVoiceState('idle');
+          return;
+        }
+
+        setVoiceState('transcribing');
+        try {
+          const res = await fetch(`${API_URL}/api/transcribe`, {
+            method: 'POST',
+            headers: { 'Content-Type': blob.type || 'audio/webm' },
+            body: blob,
+          });
+          const data = await res.json();
+          if (res.ok && data.text) {
+            setDescription((prev) => (prev.trim() ? `${prev.trim()} ${data.text}` : data.text));
+          } else if (browserTranscriptRef.current.trim()) {
+            const fallbackText = browserTranscriptRef.current.trim();
+            setDescription((prev) => (prev.trim() ? `${prev.trim()} ${fallbackText}` : fallbackText));
+          } else {
+            setVoiceNote(data.error || 'Could not transcribe audio.');
+          }
+        } catch (_err) {
+          if (browserTranscriptRef.current.trim()) {
+            const fallbackText = browserTranscriptRef.current.trim();
+            setDescription((prev) => (prev.trim() ? `${prev.trim()} ${fallbackText}` : fallbackText));
+          } else {
+            setVoiceNote('Failed to reach transcription server.');
+          }
+        } finally {
+          setVoiceState('idle');
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setVoiceState('recording');
+    } catch (_err) {
+      setVoiceNote('Microphone permission denied.');
+      setVoiceState('idle');
+    }
+  }
 
   function handleUseMyLocation() {
     if (!navigator.geolocation) return;
@@ -137,14 +260,47 @@ export default function CitizenReportCard({ token = '', defaultPhone = '', onRep
         </select>
       </div>
 
-      <textarea
-        className="neo-textarea"
-        rows={3}
-        placeholder="Describe injury, landmark, and animal condition..."
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        required
-      />
+      <div style={{ display: 'grid', gap: '6px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-muted)' }}>
+            Injury &amp; Landmark Description
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            disabled={voiceState === 'transcribing'}
+            className={`neo-btn ${voiceState === 'recording' ? 'neo-btn-coral' : 'neo-btn-amber'}`}
+            style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+          >
+            {voiceState === 'idle' && (
+              <>
+                <Mic size={13} /> Speak (Whisper AI)
+              </>
+            )}
+            {voiceState === 'recording' && (
+              <>
+                <Square size={13} /> Stop &amp; Transcribe
+              </>
+            )}
+            {voiceState === 'transcribing' && (
+              <>
+                <Loader2 size={13} /> Transcribing...
+              </>
+            )}
+          </button>
+        </div>
+        <textarea
+          className="neo-textarea"
+          rows={3}
+          placeholder="Describe injury, landmark, and animal condition..."
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          required
+        />
+        {voiceNote && (
+          <span style={{ fontSize: '0.76rem', color: '#991b1b', fontWeight: 600 }}>{voiceNote}</span>
+        )}
+      </div>
 
       <button type="button" onClick={handleUseMyLocation} className="neo-btn neo-btn-amber">
         <LocateFixed size={15} /> Use My Current GPS Location
